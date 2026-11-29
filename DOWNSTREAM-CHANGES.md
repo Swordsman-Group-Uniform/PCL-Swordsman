@@ -7,6 +7,19 @@
 
 > 括号外为下游版本号，括号内为**标注用的**上游版本号（**不追上游同步**，见 `HANDOVER.md` §0.19 / §4.1）。
 
+## snapshot-92：修 CurseForge 版本列表 403（假象）与折射滑条自愈 0
+
+| 文件 | 改动 |
+| --- | --- |
+| `Modules/Minecraft/ModDownload.cs` | `DlModRequest`（GET / POST 两个变体）镜像超时 5s/10s → **25s/40s**；错误信息不再吞掉镜像源那条，改为 `镜像源（Ns 超时）：…` / `官方源（Ns 超时）：…` |
+| `Modules/Minecraft/ModComp.cs` | CurseForge 文件列表由一次 `pageSize=10000`（6~7 MB）改为**每页 1000 分页**（上限 10000），每页打 debug 日志 |
+| `Modules/Base/ModSetup.cs` | `materialObserver` 补挂 `MaterialSidebarOpacity / CardOpacity / GlassOpacity / DividerOpacity / PillOpacity / GlassRefraction`（之前漏挂 → 拖完不即时生效） |
+| `Pages/PageSetup/PageSetupUI.xaml.cs` | `ReloadMaterial()` 补上折射滑条从配置读回（之前漏了 → 一刷新就回到 0）；`SliderLoad()` 补像素提示 |
+| `metadata.json` | `snapshot-92` / `code 618` |
+
+实测证据：镜像 `/curseforge/v1/mods/238222/files?pageSize=1000&index=0` → 200、1000 条、`totalCount=4186`；
+官方 `api.curseforge.com` 无 key → 403（所以 403 一定来自官方源，镜像那条错误被旧代码吞掉了）。
+
 ## snapshot-91：液态玻璃高光 / 阴影对照 LiquidGlass Demo 重做
 
 > 「有限高级材质」勾选框试做后**已回滚**（`git reset` 回 snapshot-90，未推送过）。

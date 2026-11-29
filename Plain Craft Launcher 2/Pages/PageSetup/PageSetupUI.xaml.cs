@@ -980,6 +980,9 @@ public partial class PageSetupUI
             Math.Clamp(Config.System.MaterialCardOpacity, 30, 100) - MaterialOpacitySliderOffset;
         SliderMaterialGlassCorner.Value = Math.Clamp(Config.System.MaterialGlassCornerRadius, 0, 24);
         SliderMaterialGlassTitleOpacity.Value = Math.Clamp(Config.System.MaterialGlassTitleOpacity, 0, 100);
+        // 边缘折射强度：之前这里漏了这一行，滑条永远显示 XAML 默认值 0，
+        // 一刷新设置页就「自动改回 0」，看起来像设了没用
+        SliderMaterialGlassRefraction.Value = Math.Clamp(Config.System.MaterialGlassRefraction, 0, 30);
         SliderMaterialGlassOpacity.Value =
             Math.Clamp(Config.System.MaterialGlassOpacity, 30, 100) - MaterialOpacitySliderOffset;
         SliderMaterialDialogOpacity.Value =
@@ -1167,6 +1170,8 @@ public partial class PageSetupUI
         SliderWindowCornerRadius.getHintText = new Func<object, object>(v =>
             Lang.Text("Setup.Ui.Slider.Pixel", Lang.Number(Convert.ToDouble(v), "N0")));
         SliderMaterialGlassCorner.getHintText = new Func<object, object>(v =>
+            Lang.Text("Setup.Ui.Slider.Pixel", Lang.Number(Convert.ToDouble(v), "N0")));
+        SliderMaterialGlassRefraction.getHintText = new Func<object, object>(v =>
             Lang.Text("Setup.Ui.Slider.Pixel", Lang.Number(Convert.ToDouble(v), "N0")));
         SliderMaterialGlowRadius.getHintText = new Func<object, object>(v =>
             Lang.Text("Setup.Ui.Slider.Pixel", Lang.Number(Convert.ToDouble(v), "N0")));

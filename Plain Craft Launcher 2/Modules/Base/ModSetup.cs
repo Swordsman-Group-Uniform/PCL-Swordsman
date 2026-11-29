@@ -92,7 +92,15 @@ public class ModSetup
         Config.System.MaterialTintStrengthConfig.Observe(materialObserver);
         Config.System.MaterialTitleOpacityConfig.Observe(materialObserver);
         Config.System.MaterialMainOpacityConfig.Observe(materialObserver);
+        // 这几个之前漏了观察者：改了滑条要等下一次 ApplyAll（切主题 / 重启）才生效，
+        // 表现就是「拖了没反应」。统一挂上 materialObserver。
+        Config.System.MaterialSidebarOpacityConfig.Observe(materialObserver);
+        Config.System.MaterialCardOpacityConfig.Observe(materialObserver);
+        Config.System.MaterialGlassOpacityConfig.Observe(materialObserver);
         Config.System.MaterialGlassTitleOpacityConfig.Observe(materialObserver);
+        Config.System.MaterialDividerOpacityConfig.Observe(materialObserver);
+        Config.System.MaterialPillOpacityConfig.Observe(materialObserver);
+        Config.System.MaterialGlassRefractionConfig.Observe(materialObserver);
         Config.System.MaterialGlowRadiusConfig.Observe(materialObserver);
         Config.System.MaterialGlowOpacityConfig.Observe(materialObserver);
         Config.System.MaterialDialogOpacityConfig.Observe(materialObserver);

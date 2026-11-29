@@ -3371,12 +3371,31 @@ public static class ModComp
             JsonArray resultJsonArray;
             if (fromCurseForge)
             {
-                // 注意：若 pageSize=10000 失效，需考虑分页逻辑
-                var response = ModDownload.DlModRequest<JsonObject>(
-                    $"https://api.curseforge.com/v1/mods/{projectId}/files?pageSize=10000"
-                );
+                // 一次 pageSize=10000 的响应能到 6~7 MB（JEI 这种上千个版本的项目），
+                // 走镜像时慢网络很容易超时 —— 超时被当成「请求失败」，界面上就只剩官方源的 403。
+                // 改成每页 1000 分页拉：单次响应小一个量级，慢网络也能逐页过；上限仍按 10000 个文件截断。
+                const int pageSize = 1000;
+                const int maxFiles = 10000;
+                var allFiles = new JsonArray();
+                var index = 0;
+                while (index < maxFiles)
+                {
+                    var page = ModDownload.DlModRequest<JsonObject>(
+                        $"https://api.curseforge.com/v1/mods/{projectId}/files?pageSize={pageSize}&index={index}");
+                    if (page["data"] is not JsonArray data) break;
 
-                resultJsonArray = (JsonArray)response["data"];
+                    foreach (var item in data)
+                        if (item is not null)
+                            allFiles.Add(item.DeepClone()); // DeepClone：同一个节点不能同时挂在两个父节点下
+
+                    index += data.Count;
+                    var total = (page["pagination"] as JsonObject)?["totalCount"]?.ToObject<int>() ?? allFiles.Count;
+                    ModBase.Log($"[Comp] CurseForge 文件列表（{projectId}）：已取 {index}/{total} 条",
+                        ModBase.LogLevel.Debug);
+                    if (data.Count == 0 || index >= total) break;
+                }
+
+                resultJsonArray = allFiles;
             }
             else
             {

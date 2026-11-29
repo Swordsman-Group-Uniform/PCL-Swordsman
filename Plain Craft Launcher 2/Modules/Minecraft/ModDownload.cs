@@ -1985,29 +1985,32 @@ public static class ModDownload
         var urls = new List<KeyValuePair<string, int>>();
         var mcimUrl = DlSourceModGet(url);
         if ((mcimUrl ?? "") != (url ?? ""))
+            // 超时给足：CurseForge 的「文件列表」一次能有两三万个文件、响应 6~7 MB，
+            // 镜像（mod.mcimirror.top）在慢网络下要十几秒。官方源没 key 时是秒回 403，
+            // 所以给镜像留长时间不会拖慢任何不会失败的请求。
             switch (Config.Download.Comp.CompSourceSolution)
             {
                 case 0:
                 {
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 25));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
                     break;
                 }
                 case 1:
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
+                    urls.Add(new KeyValuePair<string, int>(url, 8));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 25));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     break;
                 }
 
                 default:
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
+                    urls.Add(new KeyValuePair<string, int>(url, 8));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     break;
                 }
             }
@@ -2026,11 +2029,14 @@ public static class ModDownload
             }
             catch (Exception ex)
             {
-                // 镜像源可能随机爆炸，忽略就好
-                if (!ex.Message.ContainsF("mcimirror")) exs += ex.Message + "\r\n";
+                // 以前这里把镜像源的错误整个丢掉，只剩官方源的 403，
+                // 结果「镜像超时」在界面上被显示成「403 Forbidden」，非常误导。
+                // 现在两条路都记下来，界面上能看出到底是谁挂了。
+                var label = Source.Key.ContainsF("mcimirror") ? "镜像源" : "官方源";
+                exs += $"{label}（{Source.Value}s 超时）：{ex.Message}\r\n";
             }
 
-        throw new Exception(exs);
+        throw new Exception(exs.TrimEnd());
     }
 
     /// <summary>
@@ -2051,29 +2057,30 @@ public static class ModDownload
         var urls = new List<KeyValuePair<string, int>>();
         var mcimUrl = DlSourceModGet(url);
         if ((mcimUrl ?? "") != (url ?? ""))
+            // 与 GET 变体保持一致：镜像给足超时（大响应），官方源没 key 时是秒回 403
             switch (allowMirror ? Config.Download.Comp.CompSourceSolution : 2)
             {
                 case 0:
                 {
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 25));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
                     break;
                 }
                 case 1:
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 5));
+                    urls.Add(new KeyValuePair<string, int>(url, 8));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 25));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     break;
                 }
 
                 default:
                 {
-                    urls.Add(new KeyValuePair<string, int>(url, 5));
+                    urls.Add(new KeyValuePair<string, int>(url, 8));
                     urls.Add(new KeyValuePair<string, int>(url, 15));
-                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 10));
+                    urls.Add(new KeyValuePair<string, int>(mcimUrl, 40));
                     break;
                 }
             }
@@ -2094,10 +2101,12 @@ public static class ModDownload
             }
             catch (Exception ex)
             {
-                if (!ex.Message.ContainsF("mcimirror")) exs += ex.Message + "\r\n";
+                // 同 GET 变体：镜像的错误不再吞掉，否则界面只会显示官方源的 403，看不出真实原因
+                var label = Source.Key.ContainsF("mcimirror") ? "镜像源" : "官方源";
+                exs += $"{label}（{Source.Value}s 超时）：{ex.Message}\r\n";
             }
 
-        throw new Exception(exs);
+        throw new Exception(exs.TrimEnd());
     }
 
     #endregion

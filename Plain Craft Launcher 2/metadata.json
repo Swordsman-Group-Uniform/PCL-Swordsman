@@ -3,8 +3,8 @@
   "version": {
     "base": "27.1.1",
     "upstream": "2.15.2",
-    "suffix": "snapshot-91",
-    "code": 617
+    "suffix": "snapshot-92",
+    "code": 618
   },
   "licenses": [
     {
