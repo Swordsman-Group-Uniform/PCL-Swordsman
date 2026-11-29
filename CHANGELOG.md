@@ -8,6 +8,27 @@
 
 ---
 
+## 27.1.1-snapshot-91 · 液态玻璃的高光与阴影（对照 LiquidGlass Demo 重做）
+
+> 上一轮试做的「有限高级材质」勾选框**已回滚**（观感不达标，代码与语言键一起撤掉，没有推送过）。
+
+以前的液态玻璃只有「1.2px 描边 + 左上角一抹白 + 卡片 3px/7% 几乎看不见的阴影」，
+所以看起来像「平的半透明色块」。这次照着 `liquid-glass-main`（LiquidGlass Demo）的像素着色器
+把高光与阴影补齐：
+
+| Demo 里的效果 | Demo 参数 | 这次的做法 |
+| --- | --- | --- |
+| `insetGlow` 顶部内发光 | `exp(-0.5·(d/borderWidth)²)`，光从上方来 | 新增 `MakeTopGlowBrush`：竖向指数式衰减的白色内发光，顶边最亮、约 26% 处归零 |
+| `screenAlpha` 对角扫光 | 135°，`gradientAlpha(pos, 0.33, 0.66, 0.12, 0.40)` | 新增 `MakeSpecularBrush`：一条 135°（左上 → 右下）的渐变亮带，拐点/透明度与 Demo 一致 |
+| `overlayWhite` 白色高光层 | 同方向，`0.32 → 0.60` | 同一条渐变里叠一个更亮的峰值，按 `OverlayAlpha*·0.6` 收一点 |
+| `shadow` 玻璃下方的柔影 | `SHADOW_OFFSET_Y / SOFTNESS / OPACITY` 高斯尾 | 卡片阴影半径 3 → **11**，并往下偏 1px（`MyCard.MainChrome`），退出液态玻璃时还原 |
+
+- 因为玻璃底下是启动器界面（比 Demo 的桌面亮），整体强度乘了 `IntensityScale = 0.42`，
+  避免把字糊掉；这些常量都写在 `ModLiquidGlass` 顶部，想更亮/更暗改一个数就行。
+- 两层高光都插在内容**下面**（只压住壁纸与着色层），所以标题、正文的清晰度不受影响。
+- Demo 里的「饱和度提升（140%）」和「RGB 色散」需要像素着色器：WPF 侧的折射环已有
+  `RefractionBorder`（默认强度 0），饱和度这轮没做（纯 WPF 没有现成的 ColorMatrix 效果）。
+
 ## 27.1.1-snapshot-90 · 修复「搜不到 CurseForge」
 
 - **根因**：本分支的构建没有注入 CurseForge API Key，`GetCurseForgeAddress()` 就整个跳过 CurseForge 源，

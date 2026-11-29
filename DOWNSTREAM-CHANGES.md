@@ -7,6 +7,19 @@
 
 > 括号外为下游版本号，括号内为**标注用的**上游版本号（**不追上游同步**，见 `HANDOVER.md` §0.19 / §4.1）。
 
+## snapshot-91：液态玻璃高光 / 阴影对照 LiquidGlass Demo 重做
+
+> 「有限高级材质」勾选框试做后**已回滚**（`git reset` 回 snapshot-90，未推送过）。
+
+| 文件 | 改动 |
+| --- | --- |
+| `Modules/UI/Material/ModLiquidGlass.cs` | 新增 `_specularOverlay`（135° 对角扫光，对齐 Demo 的 `screenAlpha` + `overlayWhite`）、`_topGlowOverlay`（顶部内发光，对齐 `insetGlow`）、`MakeSpecularBrush` / `MakeTopGlowBrush`；卡片阴影 `MainChrome.ShadowRadius` 3→11、下偏 1px，`ClearCard` 还原；浮层插入用 `OverlayIndex()` 保证顺序稳定 |
+| `Plain Craft Launcher 2/metadata.json` | `snapshot-91` / `code 617` |
+
+关键常量（`ModLiquidGlass` 顶部，可直接调）：`SpecularStopA/B = 0.33/0.66`、
+`SpecularAlphaLow/High = 0.12/0.40`、`OverlayAlphaLow/High = 0.32/0.60`、
+`IntensityScale = 0.42`（因为我们玻璃底下是启动器界面而不是桌面）、`CardShadowRadius = 11`。
+
 ## snapshot-90：修复 CurseForge 搜不到（内建 API Key + 去掉硬闸门）
 
 | 文件 | 改动 |

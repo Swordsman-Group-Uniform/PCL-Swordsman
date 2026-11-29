@@ -50,6 +50,26 @@ internal static class ModLiquidGlass
     /// <summary>整块玻璃的 1px hairline + 顶部 specular（只有描边，不吃内容）。</summary>
     private static Border? _hairline;
 
+    /// <summary>对角扫光（对齐 LiquidGlass Demo 的 screenAlpha / overlayWhite 高光带）。</summary>
+    private static Border? _specularOverlay;
+
+    /// <summary>顶部内发光（对齐 Demo 的 insetGlow：光从上方来，顶边最亮）。</summary>
+    private static Border? _topGlowOverlay;
+
+    // ── 以下数值直接对齐 LiquidGlass Demo（examples/frosted_liquid/app.rs 的像素着色器）──
+    // Demo 的高光由三部分组成，这里按同样配方用 WPF 渐变画出来：
+    //   ① insetGlow：exp 衰减的内发光，越靠顶越亮（borderWidth = 1.5px）
+    //   ② screenAlpha：135° 对角渐变带，alpha 0.12 → 0.40 → 0（stops 0.33 / 0.66）
+    //   ③ overlayWhite：同一条对角带上的白色高光，alpha 0.32 → 0.60 → 0
+    // 我们这层玻璃底下是启动器界面（比 Demo 的桌面亮），所以整体压到 IntensityScale 避免糊字。
+    private const double SpecularStopA = 0.33d;
+    private const double SpecularStopB = 0.66d;
+    private const double SpecularAlphaLow = 0.12d;
+    private const double SpecularAlphaHigh = 0.40d;
+    private const double OverlayAlphaLow = 0.32d;
+    private const double OverlayAlphaHigh = 0.60d;
+    private const double IntensityScale = 0.42d;
+
     private static bool _isApplied;
 
     // 原始值缓存（只可能有一份，用静态字段即可）
@@ -172,6 +192,40 @@ internal static class ModLiquidGlass
                 : Math.Min(2, frm.PanForm.Children.Count);
             frm.PanForm.Children.Insert(tintIndex, _sheenOverlay);
         }
+
+        // ③b 对角扫光 + 顶部内发光（对照 LiquidGlass Demo 重做的高光部分）
+        //      Demo 的玻璃之所以「像玻璃」，靠的就是这两层：一条 135° 的渐变亮带扫过整块玻璃，
+        //      加上光从上方打下来时顶边的那圈内发光。原来的实现只有左上角一抹白 + 1.2px 描边，
+        //      所以看上去是「平的半透明色块」。
+        if (_specularOverlay is null)
+        {
+            _specularOverlay = new Border
+            {
+                IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+            Grid.SetRow(_specularOverlay, 1);
+        }
+
+        _specularOverlay.Background = MakeSpecularBrush(glassAlpha);
+        if (!frm.PanForm.Children.Contains(_specularOverlay))
+            frm.PanForm.Children.Insert(OverlayIndex(frm, _sheenOverlay), _specularOverlay);
+
+        if (_topGlowOverlay is null)
+        {
+            _topGlowOverlay = new Border
+            {
+                IsHitTestVisible = false,
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                VerticalAlignment = VerticalAlignment.Stretch
+            };
+            Grid.SetRow(_topGlowOverlay, 1);
+        }
+
+        _topGlowOverlay.Background = MakeTopGlowBrush(glassAlpha);
+        if (!frm.PanForm.Children.Contains(_topGlowOverlay))
+            frm.PanForm.Children.Insert(OverlayIndex(frm, _specularOverlay), _topGlowOverlay);
 
         // ④ 边缘折射（真液态玻璃与普通毛玻璃的本质区别）：只取壁纸层做放大重采样，
         //    并且放在内容之下 —— 否则会把标题栏 / 卡片再画一遍，看起来就是「边缘严重重叠」
@@ -343,7 +397,27 @@ internal static class ModLiquidGlass
         }
 
         rim.BorderBrush = MakeRimBrush(0.42d * Math.Clamp(ModMaterial.GlassOpacity, 0.05d, 1d));
+
+        // 卡片阴影：Demo 里玻璃下面那圈 gaussian 阴影（SHADOW_OFFSET_Y / SOFTNESS / OPACITY）。
+        // MyCard 自己本来就有一层 MyDropShadow（默认 3px、7% 不透明度，几乎看不见），
+        // 这里把半径放大、往下方偏一点，让卡片「浮」起来。不透明度仍交给 MyCard 的悬停动画管，
+        // 免得两边抢同一个属性。
+        try
+        {
+            card.MainChrome.ShadowRadius = CardShadowRadius;
+            card.MainChrome.Margin = CardShadowMargin;
+        }
+        catch
+        {
+            // 忽略
+        }
     }
+
+    /// <summary>卡片阴影的模糊半径（对齐 Demo 的 SHADOW_SOFTNESS）。</summary>
+    private const double CardShadowRadius = 11d;
+
+    /// <summary>卡片阴影的偏移：往下偏 1px（对齐 Demo 的 SHADOW_OFFSET_Y）。</summary>
+    private static readonly Thickness CardShadowMargin = new(-3d, -3d, -3d, -4d);
 
     /// <summary>找出之前插进去的玻璃浮层（按名字，避免重复插入）。</summary>
     private static Border? FindOverlay(Panel panel, string name) =>
@@ -355,6 +429,17 @@ internal static class ModLiquidGlass
         card.BackgroundBlurRadius = 16d;          // BlurBorder 的默认磨砂半径
         var rim = FindOverlay(card, CardRimName);
         if (rim is not null) card.Children.Remove(rim);
+
+        // 阴影还原成 MyCard 的出厂值（半径 3、四周 -3 且底部多 1px）
+        try
+        {
+            card.MainChrome.ShadowRadius = 3d;
+            card.MainChrome.Margin = new Thickness(-3d, -3d, -3d, -3d - ModBase.GetWPFSize(1d));
+        }
+        catch
+        {
+            // 忽略
+        }
     }
 
     #endregion
@@ -368,6 +453,8 @@ internal static class ModLiquidGlass
         _sheenOverlay = null;
         _refractionRing = null;
         _hairline = null;
+        _specularOverlay = null;
+        _topGlowOverlay = null;
         _isApplied = false;
     }
 
@@ -403,6 +490,8 @@ internal static class ModLiquidGlass
             if (_sheenOverlay is not null) frm.PanForm.Children.Remove(_sheenOverlay);
             if (_refractionRing is not null) frm.PanForm.Children.Remove(_refractionRing);
             if (_hairline is not null) frm.PanForm.Children.Remove(_hairline);
+            if (_specularOverlay is not null) frm.PanForm.Children.Remove(_specularOverlay);
+            if (_topGlowOverlay is not null) frm.PanForm.Children.Remove(_topGlowOverlay);
 
 
             // 竖线恢复
@@ -511,6 +600,75 @@ internal static class ModLiquidGlass
         brush.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 255, 255), 1d));
         brush.Freeze();
         return brush;
+    }
+
+    /// <summary>
+    ///     对角扫光：对照 LiquidGlass Demo 的 screenAlpha + overlayWhite。
+    ///     <para>
+    ///         Demo 用 <c>gradientAlpha(position, 0.33, 0.66, 0.12, 0.40)</c> 画一条 135° 的渐变带：
+    ///         0 → 0.33 由 0 升到 0.12、0.33 → 0.66 升到 0.40、0.66 → 1 落回 0，
+    ///         再叠一层更强的白色 overlay（0.32 → 0.60）。这里用同一条 135° 线性渐变复现，
+    ///         并把整体强度乘 <see cref="IntensityScale" /> —— 玻璃底下是启动器界面，取满值会把字糊掉。
+    ///     </para>
+    /// </summary>
+    private static Brush MakeSpecularBrush(double glassAlpha)
+    {
+        var scale = Math.Clamp(glassAlpha, 0.05d, 1d) * IntensityScale;
+        var brush = new LinearGradientBrush
+        {
+            // 135°：左上 → 右下
+            StartPoint = new Point(0d, 0d),
+            EndPoint = new Point(1d, 1d)
+        };
+        // 色标按 offset 升序排列（WPF 的渐变按 offset 走，写乱序迟早出问题）
+        //   0 → low：起亮  low → high：Demo 的 0.33/0.66 两个拐点（中间再叠一层 overlayWhite 的峰值）
+        //   high → 0：收尾
+        brush.GradientStops.Add(White(0d, 0d));
+        brush.GradientStops.Add(White(SpecularAlphaLow * scale * 0.55d, SpecularStopA * 0.65d));
+        brush.GradientStops.Add(White(SpecularAlphaLow * scale, SpecularStopA));
+        brush.GradientStops.Add(White(OverlayAlphaLow * scale, (SpecularStopA + SpecularStopB) * 0.5d));
+        brush.GradientStops.Add(White(SpecularAlphaHigh * scale, SpecularStopB));
+        brush.GradientStops.Add(White(OverlayAlphaHigh * scale * 0.6d, SpecularStopB + 0.10d));
+        brush.GradientStops.Add(White(SpecularAlphaLow * scale * 0.4d, 0.86d));
+        brush.GradientStops.Add(White(0d, 1d));
+        brush.Freeze();
+        return brush;
+
+        static GradientStop White(double alpha, double offset) =>
+            new(Color.FromArgb((byte)Math.Round(Math.Clamp(alpha, 0d, 1d) * 255d), 255, 255, 255), offset);
+    }
+
+    /// <summary>
+    ///     顶部内发光：对照 Demo 的 insetGlow（<c>exp(-0.5·(d/borderWidth)²) · insetDirection</c>，
+    ///     光从上方来、所以顶边最亮）。用一条竖向渐变近似那个指数衰减。
+    /// </summary>
+    private static Brush MakeTopGlowBrush(double glassAlpha)
+    {
+        var alpha = Math.Clamp(glassAlpha, 0.05d, 1d) * IntensityScale * 0.55d;
+        var brush = new LinearGradientBrush
+        {
+            StartPoint = new Point(0d, 0d),
+            EndPoint = new Point(0d, 1d)
+        };
+        brush.GradientStops.Add(White(alpha, 0d));
+        brush.GradientStops.Add(White(alpha * 0.55d, 0.02d));
+        brush.GradientStops.Add(White(alpha * 0.22d, 0.06d));
+        brush.GradientStops.Add(White(alpha * 0.06d, 0.14d));
+        brush.GradientStops.Add(White(0d, 0.26d));
+        brush.GradientStops.Add(White(0d, 1d));
+        brush.Freeze();
+        return brush;
+
+        static GradientStop White(double value, double offset) =>
+            new(Color.FromArgb((byte)Math.Round(Math.Clamp(value, 0d, 1d) * 255d), 255, 255, 255), offset);
+    }
+
+    /// <summary>求某个浮层在 PanForm 里的插入位置（紧跟在它后面，保证叠放顺序稳定）。</summary>
+    private static int OverlayIndex(FormMain frm, Border? after)
+    {
+        if (after is not null && frm.PanForm.Children.Contains(after))
+            return frm.PanForm.Children.IndexOf(after) + 1;
+        return Math.Min(2, frm.PanForm.Children.Count);
     }
 
     /// <summary>玻璃竖线：两端淡、中断亮，像玻璃的折射高光。</summary>
