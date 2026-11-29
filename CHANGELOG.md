@@ -8,7 +8,11 @@
 
 ---
 
-## 27.1.1-snapshot-92 · 修「CurseForge 版本列表 403」与「边缘折射滑条自己变回 0」
+## 27.1.1-preview-92 · 预览版发布（修 CurseForge 版本列表 403、边缘折射滑条）
+
+> 本版由 `snapshot-92` 转为预览版，代码无差异；Build 号继续沿用 **618**。
+> 预览版启动后仍会先弹一次《PCL Swordsman 预览版协议》。
+
 
 ### ① CurseForge 版本列表报 403（不是缺 API Key 的问题）
 
